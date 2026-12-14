@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "local_notebook",
+    "description": "Keep key notes with a title and Markdown content, paste images, and file them into nested folders.",
+    "detail": "docs/DETAIL.md"
+  }
+}

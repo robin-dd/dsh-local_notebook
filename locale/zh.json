@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "本地记事本",
+    "description": "记录关键信息：标题加 Markdown 内容，支持粘贴图片，按文件夹与子文件夹整理。",
+    "detail": "docs/DETAIL.md"
+  }
+}

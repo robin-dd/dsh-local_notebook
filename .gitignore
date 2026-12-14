@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+
+# 依赖目录（插件本身运行不需要安装依赖）
+node_modules/
+
+# 日志
+*.log
