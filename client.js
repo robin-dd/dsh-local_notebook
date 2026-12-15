@@ -28,8 +28,12 @@ window.__ModuleLoader__.load({
       title: '本地记事本',
       search: '搜索标题或内容',
       newNote: '新建笔记',
+      newNoteHere: '在此文件夹中新建笔记',
       newFolder: '新建文件夹',
       newSubfolder: '新建子文件夹',
+      duplicate: '创建副本',
+      duplicated: '已创建副本',
+      copySuffix: ' 副本',
       rename: '重命名',
       remove: '删除',
       confirmRemove: '确认删除',
@@ -110,6 +114,10 @@ window.__ModuleLoader__.load({
       showTree: '显示目录',
       hideTree: '隐藏目录',
       clearSearch: '清除搜索',
+      movedTo: '已移动到「{name}」',
+      movedToUnfiled: '已移出文件夹',
+      movedToRoot: '已移到顶层',
+      dropToUnfile: '松开即移出文件夹',
       footnote: '内容保存在本机的 DeepSeek Harness 数据目录中。',
     }
 
@@ -118,8 +126,12 @@ window.__ModuleLoader__.load({
       title: 'local_local_notebook',
       search: 'Search titles and content',
       newNote: 'New note',
+      newNoteHere: 'New note in this folder',
       newFolder: 'New folder',
       newSubfolder: 'New subfolder',
+      duplicate: 'Duplicate',
+      duplicated: 'Duplicate created',
+      copySuffix: ' copy',
       rename: 'Rename',
       remove: 'Delete',
       confirmRemove: 'Confirm',
@@ -200,6 +212,10 @@ window.__ModuleLoader__.load({
       showTree: 'Show folders',
       hideTree: 'Hide folders',
       clearSearch: 'Clear search',
+      movedTo: 'Moved to “{name}”',
+      movedToUnfiled: 'Moved out of its folder',
+      movedToRoot: 'Moved to the top level',
+      dropToUnfile: 'Release to take it out of its folder',
       footnote: 'Notes are stored in this machine’s DeepSeek Harness data directory.',
     }
 
@@ -224,7 +240,6 @@ window.__ModuleLoader__.load({
   --nb-serif:'Songti SC','Noto Serif CJK SC','Source Han Serif SC','STSong',Georgia,'Times New Roman',serif;
   --nb-sans:var(--dsw-font-family,-apple-system,'PingFang SC',sans-serif);
   --nb-mono:var(--ds-font-family-code);
-  --nb-step:14px;
   box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-height:0;
   padding-top:calc(20px + var(--dsh-frame-top-clearance,0px));color:var(--nb-ink)}
 .nb-host *{box-sizing:border-box}
@@ -246,7 +261,7 @@ window.__ModuleLoader__.load({
 .nb-search-clear:hover{background:var(--nb-hover);color:var(--nb-ink)}
 
 .nb-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 11px;
-  border-radius:var(--dsw-radius-sm,8px);font-size:12.5px;cursor:pointer;user-select:none;white-space:nowrap;
+  border-radius:var(--dsw-radius-sm,8px);font-size:13px;cursor:pointer;user-select:none;white-space:nowrap;
   border:.5px solid transparent;background:transparent;color:var(--nb-ink-soft);
   transition:background var(--ds-transition-duration-fast) var(--ds-ease-in-out),color var(--ds-transition-duration-fast) var(--ds-ease-in-out)}
 .nb-btn:hover{background:var(--nb-hover);color:var(--nb-ink)}
@@ -259,43 +274,63 @@ window.__ModuleLoader__.load({
 
 /* ── the box: folders and notes ─────────────────────────────────────── */
 .nb-body{flex:1;min-height:0;display:flex;position:relative;border-top:.5px solid var(--nb-hair)}
-.nb-tree{width:260px;flex:none;display:flex;flex-direction:column;min-height:0;
+.nb-tree{width:272px;flex:none;display:flex;flex-direction:column;min-height:0;
   border-right:.5px solid var(--nb-hair);background:var(--nb-tray)}
 .nb-tree[data-hidden]{display:none}
-.nb-tree-head{display:flex;align-items:center;gap:6px;padding:12px 14px 6px;flex:none}
-.nb-tree-title{font-size:12px;font-weight:600;color:var(--nb-ink-soft)}
-.nb-tree-scroll{flex:1;min-height:0;overflow:auto;padding:0 8px 16px}
-.nb-tree-group{margin-top:6px;padding-top:6px;border-top:.5px solid var(--nb-hair)}
-.nb-tree-group-label{padding:3px 6px 3px 28px;font-size:11.5px;color:var(--nb-ink-faint)}
+.nb-tree-head{display:flex;align-items:center;gap:6px;padding:14px 16px 8px;flex:none}
+.nb-tree-title{font-size:13px;font-weight:600;color:var(--nb-ink);letter-spacing:.01em}
+.nb-tree-scroll{flex:1;min-height:0;overflow:auto;padding:2px 10px 16px;border-radius:8px}
+.nb-tree-scroll[data-drop]{background:var(--nb-signal-wash);box-shadow:inset 0 0 0 1.5px var(--nb-signal-line)}
 
-/* A guide line per ancestor level, so depth is visible without counting spaces. */
-.nb-row{position:relative;display:flex;align-items:center;gap:4px;border-radius:6px;min-height:29px;
-  padding:0 4px 0 calc(6px + var(--nb-depth,0) * var(--nb-step));
-  cursor:pointer;color:var(--nb-ink-soft);font-size:13px}
-.nb-row::before{content:'';position:absolute;left:15px;top:0;bottom:0;pointer-events:none;
-  width:calc(var(--nb-depth,0) * var(--nb-step));
-  background:repeating-linear-gradient(to right,var(--nb-hair) 0 1px,transparent 1px var(--nb-step))}
+/* Every label sits in the primary ink. Hierarchy comes from weight, glyph
+   and the thread rail, never from making text fainter. */
+.nb-row{position:relative;display:flex;align-items:center;gap:6px;border-radius:6px;min-height:32px;
+  padding:0 6px 0 4px;cursor:pointer;color:var(--nb-ink);font-size:13.5px;line-height:1.3;user-select:none}
 .nb-row:hover{background:var(--nb-hover)}
-.nb-row[data-active]{background:var(--nb-signal-wash);color:var(--nb-ink);font-weight:500}
-.nb-row[data-active]::after{content:'';position:absolute;left:0;top:5px;bottom:5px;width:2px;
+.nb-row:focus-visible{outline:2px solid var(--nb-signal);outline-offset:-2px}
+.nb-row[data-active]{background:var(--nb-signal-wash)}
+.nb-row[data-active]::before{content:'';position:absolute;left:0;top:7px;bottom:7px;width:2px;
   border-radius:1px;background:var(--nb-signal)}
-.nb-row-caret{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;
-  border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;padding:0;opacity:.55}
-.nb-row-caret:hover{opacity:1;background:var(--nb-hover)}
+.nb-row[data-kind=folder] .nb-row-label,.nb-row[data-kind=section] .nb-row-label,
+.nb-row[data-active] .nb-row-label{font-weight:600}
+
+/* One thread per depth level: a continuous rail hangs from the folder above,
+   so depth is read as a line rather than counted in spaces. */
+.nb-children{margin-left:17px;padding-left:7px;border-left:1px solid var(--nb-hair)}
+
+.nb-row-caret{width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:5px;background:transparent;color:var(--nb-ink-soft);cursor:pointer;padding:0}
+.nb-row-caret:hover{background:var(--nb-raised);color:var(--nb-ink)}
 .nb-row-caret[data-empty]{visibility:hidden}
-.nb-row-icon{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center;opacity:.65}
-.nb-row-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 0}
-.nb-row-count{flex:none;padding:0 4px;font-size:11px;color:var(--nb-ink-faint);font-variant-numeric:tabular-nums}
-.nb-row-actions{display:none;align-items:center;gap:1px;flex:none}
+.nb-row-caret svg{transition:transform .16s var(--ds-ease-in-out,ease)}
+.nb-row-caret[data-open] svg{transform:rotate(90deg)}
+.nb-row-icon{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--nb-ink-soft)}
+.nb-row[data-kind=folder] .nb-row-icon{color:var(--nb-ink)}
+.nb-row-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 0}
+.nb-row-count{flex:none;min-width:16px;text-align:right;font-size:11.5px;color:var(--nb-ink-soft);
+  font-variant-numeric:tabular-nums}
+
+/* Row actions float over the count instead of replacing it, so the label
+   does not shift under the pointer when the row is hovered. */
+.nb-row-actions{display:none;align-items:center;gap:1px;flex:none;position:absolute;right:4px;top:50%;
+  transform:translateY(-50%);padding:2px 2px 2px 16px;
+  background:linear-gradient(to right,transparent,var(--nb-tray) 16px)}
 .nb-row:hover .nb-row-actions,.nb-row:focus-within .nb-row-actions{display:flex}
-.nb-row:hover .nb-row-count,.nb-row:focus-within .nb-row-count{display:none}
-.nb-row-actions button{width:20px;height:20px;border:0;border-radius:5px;background:transparent;
-  color:var(--nb-ink-faint);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.nb-row-actions button{width:22px;height:22px;border:0;border-radius:5px;background:transparent;
+  color:var(--nb-ink-soft);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .nb-row-actions button:hover{background:var(--nb-raised);color:var(--nb-ink)}
 .nb-row-actions button[data-danger]:hover{color:var(--dsw-alias-state-error-primary)}
-.nb-inline-input{width:100%;height:26px;padding:0 8px;margin:2px 0;border-radius:6px;
+
+/* Dragging: the moving row fades, and the target takes the active row's wash
+   plus a signal ring, so where the item will land reads at a glance. */
+.nb-row[data-dragging]{opacity:.45}
+.nb-row[data-drop]{background:var(--nb-signal-wash);box-shadow:inset 0 0 0 1.5px var(--nb-signal-line)}
+.nb-drop-hint{padding:2px 10px 6px 31px;font-size:12px;color:var(--nb-signal)}
+.nb-tree-group{margin-top:8px;padding-top:8px;border-top:.5px solid var(--nb-hair)}
+.nb-tree-group-label{padding:4px 10px;font-size:12.5px;color:var(--nb-ink-soft)}
+.nb-inline-input{width:100%;height:28px;padding:0 8px;margin:2px 0;border-radius:6px;
   border:.5px solid var(--nb-signal);background:var(--nb-paper);outline:none;
-  font-size:12.5px;color:var(--nb-ink)}
+  font-size:13px;color:var(--nb-ink)}
 
 /* ── the page ───────────────────────────────────────────────────────── */
 .nb-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--nb-paper)}
@@ -306,11 +341,11 @@ window.__ModuleLoader__.load({
   border-bottom:.5px solid var(--nb-hair)}
 .nb-seg{display:inline-flex;padding:2px;border-radius:var(--dsw-radius-sm,8px);background:var(--nb-raised);gap:2px;margin-right:2px}
 .nb-seg button{height:24px;padding:0 10px;border:0;border-radius:6px;background:transparent;cursor:pointer;
-  font-size:12.5px;color:var(--nb-ink-faint)}
+  font-size:13px;color:var(--nb-ink-soft)}
 .nb-seg button[data-active]{background:var(--nb-paper);color:var(--nb-ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .nb-mdbtn{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:26px;padding:0 6px;
   border-radius:6px;cursor:pointer;user-select:none;border:.5px solid transparent;background:transparent;
-  color:var(--nb-ink-faint);font-size:11.5px;line-height:1;
+  color:var(--nb-ink-soft);font-size:12px;line-height:1;
   transition:background var(--ds-transition-duration-fast) var(--ds-ease-in-out),color var(--ds-transition-duration-fast) var(--ds-ease-in-out)}
 .nb-mdbtn:hover{background:var(--nb-hover);color:var(--nb-ink)}
 .nb-mdbtn[data-active]{background:var(--nb-signal-wash);color:var(--nb-signal)}
@@ -326,9 +361,9 @@ window.__ModuleLoader__.load({
   border-radius:10px;border:.5px solid var(--nb-edge);background:var(--nb-paper);box-shadow:0 8px 28px rgba(0,0,0,.16)}
 .nb-pop-below{top:calc(100% + 5px);left:0}
 .nb-pop-below-right{top:calc(100% + 5px);right:0}
-.nb-pop-item{display:flex;align-items:center;gap:8px;width:100%;height:27px;padding:0 8px;white-space:nowrap;
+.nb-pop-item{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;white-space:nowrap;
   border:0;border-radius:6px;background:transparent;cursor:pointer;text-align:left;
-  font-size:12.5px;color:var(--nb-ink-soft)}
+  font-size:13px;color:var(--nb-ink)}
 .nb-pop-item:hover{background:var(--nb-hover);color:var(--nb-ink)}
 .nb-pop-item[data-active]{color:var(--nb-signal)}
 .nb-pop-mark{flex:none;width:26px;font-weight:600;color:var(--nb-ink-faint)}
@@ -352,13 +387,14 @@ window.__ModuleLoader__.load({
 .nb-note-title{width:100%;border:0;outline:none;background:transparent;padding:0;
   font-size:24px;font-weight:600;line-height:1.3;letter-spacing:.01em;color:var(--nb-ink)}
 .nb-note-title::placeholder{color:var(--nb-ink-ghost)}
-.nb-note-meta{display:flex;align-items:center;gap:10px;padding:8px 0 12px;font-size:12px;color:var(--nb-ink-faint)}
+.nb-note-meta{display:flex;align-items:center;gap:10px;padding:8px 0 12px;font-size:12.5px;color:var(--nb-ink-soft)}
 .nb-note-head::after{content:'';display:block;height:1.5px;background:var(--nb-ink)}
-.nb-status{font-size:12px;color:var(--nb-ink-faint)}
+.nb-status{font-size:12.5px;color:var(--nb-ink-soft)}
 .nb-status[data-dirty]{color:var(--dsw-alias-state-warn-primary)}
+.nb-status[data-notice]{color:var(--nb-signal)}
 .nb-chip{position:relative;display:inline-flex}
 .nb-chip-btn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;
-  border:.5px solid var(--nb-hair);background:transparent;color:var(--nb-ink-soft);font-size:12px;cursor:pointer}
+  border:.5px solid var(--nb-hair);background:transparent;color:var(--nb-ink-soft);font-size:12.5px;cursor:pointer}
 .nb-chip-btn:hover{background:var(--nb-hover);color:var(--nb-ink)}
 .nb-chip-btn svg{opacity:.6}
 
@@ -422,7 +458,7 @@ window.__ModuleLoader__.load({
   background:var(--dsw-alias-state-error-secondary);border-bottom:.5px solid var(--nb-hair)}
 .nb-errbar .nb-error{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-@media (max-width:860px){.nb-search{width:150px}.nb-tree{width:216px}}
+@media (max-width:860px){.nb-search{width:150px}.nb-tree{width:240px}}
 @media (max-width:720px){
   .nb-tree{position:absolute;left:0;top:0;bottom:0;z-index:6;box-shadow:0 8px 28px rgba(0,0,0,.18)}
   .nb-note-head{padding:14px 20px 0}
@@ -830,11 +866,16 @@ window.__ModuleLoader__.load({
     /* ── icons ──────────────────────────────────────────────────────────── */
 
     /** A 16px stroke icon from a small inline set. */
-    function Icon({ name, size = 14 }) {
+    function Icon({ name, size = 14, weight = 1.4 }) {
       const paths = {
         chevron: 'M6 4l4 4-4 4',
         folder: 'M2.5 4.5h4l1.2 1.5h5.8v6h-11z',
+        folderOpen: 'M2.5 12.5V4h3.6l1.2 1.5h5.7v1.6 M2.5 12.5h8.9l2.3-5.4H5.2l-2.7 5.4z',
+        inbox: 'M2.5 9.5h3.2l.9 1.5h2.8l.9-1.5h3.2 M2.5 9.5l1.4-5h8.2l1.4 5v3.5h-11z',
         note: 'M4 2.5h5l3 3v8h-8z M9 2.5v3h3',
+        notePlus: 'M8 13.5H4V2.5h5l3 3v3.5 M9 2.5v3h3 M10.5 10.5h4 M12.5 8.5v4',
+        copy: 'M5.5 5.5h4l2 2v6h-6z M9.5 5.5v2h2 M3.5 10.5v-7h4.5l2 2',
+        folderPlus: 'M2.5 4.5h4l1.2 1.5h5.8v6h-11z M8 7.5v3 M6.5 9h3',
         plus: 'M8 3.5v9 M3.5 8h9',
         pencil: 'M3.5 12.5l.5-2.5 6-6 2 2-6 6z',
         trash: 'M3.5 5h9 M6 5V3.5h4V5 M5 5l.6 7.5h4.8L11 5',
@@ -863,7 +904,7 @@ window.__ModuleLoader__.load({
           viewBox: '0 0 16 16',
           fill: 'none',
           stroke: 'currentColor',
-          strokeWidth: 1.4,
+          strokeWidth: weight,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
           'aria-hidden': true,
@@ -886,12 +927,144 @@ window.__ModuleLoader__.load({
       return total
     }
 
-    /** One folder row plus, recursively, its subfolders and notes. */
-    function FolderNode({ folder, depth, folders, notes, expanded, onToggle, selection, onSelect, actions, forceOpen, renaming, onRename, onCancelRename, t }) {
+    /** True when `candidate` is `folderId` itself or lies somewhere inside it. */
+    function withinSubtree(candidateId, folderId, folders) {
+      const seen = new Set()
+      let cursor = candidateId
+      while (cursor !== null && !seen.has(cursor)) {
+        if (cursor === folderId) return true
+        seen.add(cursor)
+        const entry = folders.find((candidate) => candidate.id === cursor)
+        cursor = entry === undefined ? null : entry.parentId
+      }
+      return false
+    }
+
+    /**
+     * Whether the dragged item may land on a folder.
+     *
+     * A note may go anywhere except the folder it is already in. A folder may
+     * go anywhere except itself and its own subtree, which is the same rule
+     * the host enforces.
+     */
+    function canDropOnFolder(dragging, folder, folders) {
+      if (dragging === null) return false
+      if (dragging.kind === 'note') return dragging.folderId !== folder.id
+      return folder.id !== dragging.id && !withinSubtree(folder.id, dragging.id, folders)
+    }
+
+    /** Focus the tree row `delta` places above or below the one the key was pressed on. */
+    function focusSibling(event, delta) {
+      const row = event.currentTarget
+      const rows = Array.from(row.closest('[role=tree]')?.querySelectorAll('[role=treeitem]') ?? [])
+      const next = rows[rows.indexOf(row) + delta]
+      if (next !== undefined) next.focus()
+    }
+
+    /** Arrow and activation keys shared by every tree row. */
+    function rowKeys(event, { onEnter, expand, collapse }) {
+      switch (event.key) {
+        case 'Enter':
+        case ' ':
+          event.preventDefault()
+          onEnter()
+          return
+        case 'ArrowRight':
+          if (expand !== undefined) {
+            event.preventDefault()
+            expand()
+          }
+          return
+        case 'ArrowLeft':
+          if (collapse !== undefined) {
+            event.preventDefault()
+            collapse()
+          }
+          return
+        case 'ArrowDown':
+          event.preventDefault()
+          focusSibling(event, 1)
+          return
+        case 'ArrowUp':
+          event.preventDefault()
+          focusSibling(event, -1)
+      }
+    }
+
+    /** Attributes that make a row a drag source for `item`. */
+    function dragSource(dnd, item) {
+      return {
+        draggable: true,
+        'data-dragging': dnd.dragging !== null && dnd.dragging.id === item.id ? '' : undefined,
+        onDragStart: (event) => dnd.start(event, item),
+        onDragEnd: dnd.end,
+      }
+    }
+
+    /** Attributes that make a row a drop target under `key`, when `accepts` says so. */
+    function dropTarget(dnd, key, accepts, folderId) {
+      return {
+        'data-drop': dnd.target === key ? '' : undefined,
+        onDragOver: (event) => {
+          if (!accepts()) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          dnd.enter(key, folderId)
+        },
+        onDragLeave: (event) => {
+          // Moving between a row's own children also fires dragleave; only a
+          // real exit clears the target.
+          if (!event.currentTarget.contains(event.relatedTarget)) dnd.leave(key)
+        },
+        onDrop: (event) => {
+          if (!accepts()) return
+          event.preventDefault()
+          dnd.drop(key)
+        },
+      }
+    }
+
+    /** The disclosure button in front of a folder or section row. */
+    function Caret({ open, empty, onClick, t }) {
+      return h(
+        'button',
+        {
+          className: 'nb-row-caret',
+          type: 'button',
+          tabIndex: -1,
+          'data-open': open ? '' : undefined,
+          'data-empty': empty ? '' : undefined,
+          'aria-label': open ? t('collapse') : t('expand'),
+          onClick: (event) => {
+            event.stopPropagation()
+            onClick()
+          },
+        },
+        h(Icon, { name: 'chevron', size: 12, weight: 1.7 }),
+      )
+    }
+
+    /**
+     * One folder row plus, recursively, its subfolders and notes.
+     *
+     * Clicking anywhere on the row folds it, the way file trees do, and also
+     * selects it so "new note" lands inside; the caret remains for a precise
+     * click and the arrow keys do the same from the keyboard.
+     */
+    function FolderNode({ folder, depth, folders, notes, collapsed, onToggle, selection, onSelect, actions, noteActions, forceOpen, renaming, onRename, onCancelRename, dnd, t }) {
       const children = folders.filter((entry) => entry.parentId === folder.id)
       const own = notes.filter((note) => note.folderId === folder.id)
-      const open = forceOpen || expanded.has(folder.id)
+      const open = forceOpen || !collapsed.has(folder.id)
       const editing = renaming !== null && renaming !== undefined && renaming.id === folder.id
+      const leaf = children.length === 0 && own.length === 0
+      const key = `folder:${folder.id}`
+      const activate = () => {
+        if (leaf) onSelect({ kind: 'folder', id: folder.id })
+        else {
+          onToggle(folder.id)
+          onSelect({ kind: 'folder', id: folder.id })
+        }
+      }
       return h(
         'div',
         null,
@@ -899,26 +1072,30 @@ window.__ModuleLoader__.load({
           'div',
           {
             className: 'nb-row',
-            style: { '--nb-depth': depth },
+            'data-kind': 'folder',
+            role: 'treeitem',
+            'aria-level': depth + 1,
+            'aria-expanded': leaf ? undefined : open,
+            'aria-selected': selection.kind === 'folder' && selection.id === folder.id,
+            tabIndex: 0,
             'data-active': selection.kind === 'folder' && selection.id === folder.id ? '' : undefined,
-            onClick: () => onSelect({ kind: 'folder', id: folder.id }),
+            onClick: activate,
+            onKeyDown: (event) =>
+              rowKeys(event, {
+                onEnter: activate,
+                expand: () => {
+                  if (!open) onToggle(folder.id)
+                },
+                collapse: () => {
+                  if (open) onToggle(folder.id)
+                },
+              }),
             title: folder.name,
+            ...(editing ? {} : dragSource(dnd, { kind: 'folder', id: folder.id })),
+            ...dropTarget(dnd, key, () => canDropOnFolder(dnd.dragging, folder, folders), folder.id),
           },
-          h(
-            'button',
-            {
-              className: 'nb-row-caret',
-              'data-empty': children.length === 0 && own.length === 0 ? '' : undefined,
-              onClick: (event) => {
-                event.stopPropagation()
-                onToggle(folder.id)
-              },
-              title: open ? t('collapse') : t('expand'),
-              type: 'button',
-            },
-            h('span', { style: { transform: open ? 'rotate(90deg)' : 'none', display: 'flex' } }, h(Icon, { name: 'chevron', size: 12 })),
-          ),
-          h('span', { className: 'nb-row-icon' }, h(Icon, { name: 'folder', size: 14 })),
+          h(Caret, { open, empty: leaf, onClick: () => onToggle(folder.id), t }),
+          h('span', { className: 'nb-row-icon' }, h(Icon, { name: open ? 'folderOpen' : 'folder', size: 16 })),
           editing
             ? h('span', { style: { flex: 1, minWidth: 0 }, onClick: (event) => event.stopPropagation() },
                 h(NameInput, {
@@ -935,38 +1112,39 @@ window.__ModuleLoader__.load({
         open
           ? h(
               'div',
-              null,
-              ...(children.length > 0
-                ? children
-                    .slice()
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((child) =>
-                      h(FolderNode, {
-                        key: child.id,
-                        folder: child,
-                        depth: depth + 1,
-                        folders,
-                        notes,
-                        expanded,
-                        onToggle,
-                        selection,
-                        onSelect,
-                        actions,
-                        forceOpen,
-                        renaming,
-                        onRename,
-                        onCancelRename,
-                        t,
-                      }),
-                    )
-                : []),
+              { className: 'nb-children', role: 'group' },
+              ...children
+                .slice()
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((child) =>
+                  h(FolderNode, {
+                    key: child.id,
+                    folder: child,
+                    depth: depth + 1,
+                    folders,
+                    notes,
+                    collapsed,
+                    onToggle,
+                    selection,
+                    onSelect,
+                    actions,
+                    noteActions,
+                    forceOpen,
+                    renaming,
+                    onRename,
+                    onCancelRename,
+                    dnd,
+                    t,
+                  }),
+                ),
               ...own.map((note) =>
                 h(NoteRow, {
                   key: note.id,
                   note,
-                  depth: depth + 1,
                   active: selection.kind === 'note' && selection.id === note.id,
                   onSelect,
+                  actions: noteActions,
+                  dnd,
                   t,
                 }),
               ),
@@ -975,21 +1153,28 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** One note row inside the tree. */
-    function NoteRow({ note, depth, active, onSelect, t }) {
+    /** One note row inside the tree; draggable into any folder, with duplicate and delete on hover. */
+    function NoteRow({ note, active, onSelect, actions, dnd, t }) {
       const label = note.title.trim() === '' ? t('untitled') : note.title.trim()
+      const activate = () => onSelect({ kind: 'note', id: note.id })
       return h(
         'div',
         {
           className: 'nb-row',
-          style: { '--nb-depth': depth },
+          'data-kind': 'note',
+          role: 'treeitem',
+          'aria-selected': active,
+          tabIndex: 0,
           'data-active': active ? '' : undefined,
-          onClick: () => onSelect({ kind: 'note', id: note.id }),
+          onClick: activate,
+          onKeyDown: (event) => rowKeys(event, { onEnter: activate }),
           title: label,
+          ...dragSource(dnd, { kind: 'note', id: note.id, folderId: note.folderId }),
         },
-        h('span', { className: 'nb-row-caret' }),
-        h('span', { className: 'nb-row-icon' }, h(Icon, { name: 'note', size: 13 })),
+        h('span', { className: 'nb-row-caret', 'data-empty': '' }),
+        h('span', { className: 'nb-row-icon' }, h(Icon, { name: 'note', size: 15 })),
         h('span', { className: 'nb-row-label' }, label),
+        actions !== undefined ? h('span', { className: 'nb-row-actions' }, ...actions(note)) : null,
       )
     }
 
@@ -1102,6 +1287,12 @@ window.__ModuleLoader__.load({
     const CHEAT_KEY = 'dsh-local_notebook:cheat-sheet'
     /** Where the folder tree's shown/hidden choice is remembered between sessions. */
     const TREE_KEY = 'dsh-local_notebook:tree-open'
+    /** Where the set of folded folders is remembered between sessions. */
+    const COLLAPSED_KEY = 'dsh-local_notebook:collapsed'
+    /** The key the "unfiled" section uses in that set, so it folds like a folder. */
+    const UNFILED = 'unfiled'
+    /** How long a dragged item hovers over a folded folder before it opens. */
+    const HOVER_OPEN_MS = 650
     /** Where the editor's side-by-side preview choice is remembered between notes. */
     const PREVIEW_KEY = 'dsh-local_notebook:preview-open'
 
@@ -1129,6 +1320,27 @@ window.__ModuleLoader__.load({
         return stored === null ? fallback : stored === '1'
       } catch {
         return fallback
+      }
+    }
+
+    /** Read a remembered set of ids; a corrupt value reads as empty. */
+    function readSet(key) {
+      try {
+        const stored = window.localStorage.getItem(key)
+        if (stored === null) return new Set()
+        const list = JSON.parse(stored)
+        return new Set(Array.isArray(list) ? list.filter((item) => typeof item === 'string') : [])
+      } catch {
+        return new Set()
+      }
+    }
+
+    /** Write a set of ids back, ignoring private browsing. */
+    function writeSet(key, set) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify([...set]))
+      } catch {
+        /* private browsing: the choice simply does not persist */
       }
     }
 
@@ -1946,7 +2158,7 @@ window.__ModuleLoader__.load({
                         setFolderMenuOpen(false)
                         move(null)
                       },
-                    }, h('span', { className: 'nb-pop-check' }, h(Icon, { name: 'check', size: 12 })), h('span', { className: 'nb-pop-name' }, t('noFolder'))),
+                    }, h('span', { className: 'nb-pop-check' }, h(Icon, { name: 'check', size: 13 })), h('span', { className: 'nb-pop-name' }, t('noFolder'))),
                     ...folderChoices.map(({ entry, depth }) =>
                       h('button', {
                         key: entry.id,
@@ -1959,7 +2171,7 @@ window.__ModuleLoader__.load({
                           setFolderMenuOpen(false)
                           move(entry.id)
                         },
-                      }, h('span', { className: 'nb-pop-check' }, h(Icon, { name: 'check', size: 12 })), h('span', { className: 'nb-pop-name' }, entry.name)),
+                      }, h('span', { className: 'nb-pop-check' }, h(Icon, { name: 'check', size: 13 })), h('span', { className: 'nb-pop-name' }, entry.name)),
                     ),
                   )
                 : null,
@@ -2036,13 +2248,54 @@ window.__ModuleLoader__.load({
     function LocalNotebookPanel({ t }) {
       const [state, setState] = useState({ status: 'loading', notes: [], folders: [] })
       const [selection, setSelection] = useState({ kind: 'none', id: null })
-      const [expanded, setExpanded] = useState(() => new Set())
+      // Folders are open unless folded, so a new folder shows its contents at once.
+      const [collapsed, setCollapsed] = useState(() => readSet(COLLAPSED_KEY))
       const [query, setQuery] = useState('')
       const [treeOpen, setTreeOpen] = useState(() => readFlag(TREE_KEY, true))
       const [pending, setPending] = useState(null)
       const [confirm, setConfirm] = useState(null)
       const [error, setError] = useState(null)
       const [busy, setBusy] = useState(null)
+      const [notice, setNotice] = useState(null)
+      // The item being dragged and the row it is over; refs mirror them for the
+      // dragover handlers, which fire faster than React re-renders.
+      const [dragging, setDragging] = useState(null)
+      const [target, setTarget] = useState(null)
+      const dragRef = useRef(null)
+      const targetRef = useRef(null)
+      const hoverTimer = useRef(null)
+      const noticeTimer = useRef(null)
+
+      useEffect(() => writeSet(COLLAPSED_KEY, collapsed), [collapsed])
+
+      useEffect(
+        () => () => {
+          if (hoverTimer.current !== null) clearTimeout(hoverTimer.current)
+          if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
+        },
+        [],
+      )
+
+      /** Show a line in the status slot for a few seconds, replacing the previous one. */
+      const announce = useCallback((text) => {
+        if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
+        setNotice(text)
+        noticeTimer.current = setTimeout(() => {
+          noticeTimer.current = null
+          setNotice(null)
+        }, 2600)
+      }, [])
+
+      /** Unfold one folder. */
+      const openFolder = useCallback((id) => {
+        if (id === null) return
+        setCollapsed((current) => {
+          if (!current.has(id)) return current
+          const next = new Set(current)
+          next.delete(id)
+          return next
+        })
+      }, [])
 
       /** Show or hide the tree, remembering the choice for the next session. */
       const toggleTree = useCallback(() => {
@@ -2110,7 +2363,7 @@ window.__ModuleLoader__.load({
       }, [notes, query])
 
       const toggle = useCallback((id) => {
-        setExpanded((current) => {
+        setCollapsed((current) => {
           const next = new Set(current)
           if (next.has(id)) next.delete(id)
           else next.add(id)
@@ -2118,36 +2371,33 @@ window.__ModuleLoader__.load({
         })
       }, [])
 
-      const createNote = useCallback(async () => {
-        try {
-          const result = await call('note.create', {
-            folderId: selection.kind === 'folder' ? selection.id : null,
-            title: '',
-            content: '',
-          })
-          setState((current) => ({ ...current, notes: upsert(current.notes, result.note, true) }))
-          select({ kind: 'note', id: result.note.id })
-          setExpanded((current) => {
-            const next = new Set(current)
-            if (result.note.folderId !== null) next.add(result.note.folderId)
-            return next
-          })
-        } catch (caught) {
-          setError(caught)
-        }
-      }, [selection, select])
+      /** Create an empty note in `folderId` (or unfiled) and open it. */
+      const createNoteIn = useCallback(
+        async (folderId) => {
+          try {
+            const result = await call('note.create', { folderId, title: '', content: '' })
+            setState((current) => ({ ...current, notes: upsert(current.notes, result.note, true) }))
+            select({ kind: 'note', id: result.note.id })
+            openFolder(result.note.folderId)
+          } catch (caught) {
+            setError(caught)
+          }
+        },
+        [select, openFolder],
+      )
+
+      /** The header's button: into the selected folder, if a folder is selected. */
+      const createNote = useCallback(
+        () => createNoteIn(selection.kind === 'folder' ? selection.id : null),
+        [createNoteIn, selection],
+      )
 
       const createFolder = useCallback(
         async (parentId, name) => {
           try {
             const result = await call('folder.create', { parentId, name })
             setState((current) => ({ ...current, folders: upsert(current.folders, result.folder, false) }))
-            setExpanded((current) => {
-              const next = new Set(current)
-              next.add(result.folder.id)
-              if (parentId !== null) next.add(parentId)
-              return next
-            })
+            openFolder(parentId)
             setPending(null)
             setSelection({ kind: 'folder', id: result.folder.id })
           } catch (caught) {
@@ -2155,7 +2405,7 @@ window.__ModuleLoader__.load({
             setPending(null)
           }
         },
-        [],
+        [openFolder],
       )
 
       const rename = useCallback(async (id, name) => {
@@ -2194,11 +2444,34 @@ window.__ModuleLoader__.load({
         try {
           await call('note.delete', { id })
           setState((current) => ({ ...current, notes: current.notes.filter((note) => note.id !== id) }))
+          setConfirm(null)
           select({ kind: 'none', id: null })
         } catch (caught) {
           setError(caught)
         }
       }, [select])
+
+      /** A copy in the same folder, opened at once so the result is visible. */
+      const duplicateNote = useCallback(
+        async (id) => {
+          const source = notes.find((note) => note.id === id)
+          if (source === undefined) return
+          try {
+            const result = await call('note.create', {
+              folderId: source.folderId,
+              title: source.title.trim() === '' ? '' : `${source.title.trim()}${t('copySuffix')}`,
+              content: source.content,
+            })
+            setState((current) => ({ ...current, notes: upsert(current.notes, result.note, true) }))
+            openFolder(source.folderId)
+            select({ kind: 'note', id: result.note.id })
+            announce(t('duplicated'))
+          } catch (caught) {
+            setError(caught)
+          }
+        },
+        [notes, openFolder, select, announce, t],
+      )
 
       const onSaved = useCallback((note) => {
         setState((current) => ({
@@ -2206,6 +2479,116 @@ window.__ModuleLoader__.load({
           notes: current.notes.map((entry) => (entry.id === note.id ? note : entry)),
         }))
       }, [])
+
+      const nameOf = (id) => folders.find((entry) => entry.id === id)?.name ?? ''
+
+      /** File a note under another folder, or none, without touching its text. */
+      const moveNote = useCallback(
+        async (id, folderId) => {
+          try {
+            const result = await call('note.save', { id, folderId })
+            onSaved(result.note)
+            openFolder(folderId)
+            announce(folderId === null ? t('movedToUnfiled') : t('movedTo').replace('{name}', nameOf(folderId)))
+          } catch (caught) {
+            setError(caught)
+          }
+        },
+        [folders, onSaved, openFolder, announce, t],
+      )
+
+      /** Move a folder under another one, or back to the top level. */
+      const moveFolder = useCallback(
+        async (id, parentId) => {
+          try {
+            const result = await call('folder.move', { id, parentId })
+            setState((current) => ({
+              ...current,
+              folders: current.folders.map((entry) => (entry.id === id ? result.folder : entry)),
+            }))
+            openFolder(parentId)
+            announce(parentId === null ? t('movedToRoot') : t('movedTo').replace('{name}', nameOf(parentId)))
+          } catch (caught) {
+            setError(caught)
+          }
+        },
+        [folders, openFolder, announce, t],
+      )
+
+      /** Stop the timer that unfolds a folder the drag is hovering over. */
+      const clearHover = () => {
+        if (hoverTimer.current !== null) {
+          clearTimeout(hoverTimer.current)
+          hoverTimer.current = null
+        }
+      }
+
+      /** End the drag whether it dropped or was cancelled. */
+      const endDrag = useCallback(() => {
+        clearHover()
+        dragRef.current = null
+        targetRef.current = null
+        setDragging(null)
+        setTarget(null)
+      }, [])
+
+      /** Put the dragged item down on `key`; the host does the move. */
+      const dropOn = useCallback(
+        (key) => {
+          const item = dragRef.current
+          endDrag()
+          if (item === null) return
+          if (key === 'root' || key === 'unfiled') {
+            if (item.kind === 'folder') moveFolder(item.id, null)
+            else moveNote(item.id, null)
+            return
+          }
+          const folderId = key.slice('folder:'.length)
+          if (item.kind === 'folder') moveFolder(item.id, folderId)
+          else moveNote(item.id, folderId)
+        },
+        [endDrag, moveFolder, moveNote],
+      )
+
+      /** What every tree row needs to take part in a drag. */
+      const dnd = useMemo(
+        () => ({
+          dragging,
+          target,
+          start(event, item) {
+            dragRef.current = item
+            setDragging(item)
+            if (event.dataTransfer === undefined) return
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('application/x-dsh-notebook', JSON.stringify(item))
+            // Some engines refuse to start a drag that carries no plain text.
+            event.dataTransfer.setData('text/plain', item.id)
+          },
+          end: endDrag,
+          enter(key, folderId) {
+            if (targetRef.current !== key) {
+              clearHover()
+              targetRef.current = key
+              setTarget(key)
+            }
+            // Resting on a folded folder opens it, so a nested target is reachable.
+            if (folderId !== undefined && collapsed.has(folderId) && hoverTimer.current === null) {
+              hoverTimer.current = setTimeout(() => {
+                hoverTimer.current = null
+                openFolder(folderId)
+              }, HOVER_OPEN_MS)
+            }
+          },
+          leave(key) {
+            if (targetRef.current !== key) return
+            targetRef.current = null
+            setTarget(null)
+            clearHover()
+          },
+          drop: dropOn,
+        }),
+        [dragging, target, collapsed, endDrag, dropOn, openFolder],
+      )
 
       const folderActions = (folder) => {
         if (confirm !== null && confirm.kind === 'folder' && confirm.id === folder.id) {
@@ -2219,7 +2602,7 @@ window.__ModuleLoader__.load({
                 event.stopPropagation()
                 removeFolder(folder.id)
               },
-            }, h(Icon, { name: 'check', size: 12 })),
+            }, h(Icon, { name: 'check', size: 13 })),
             h('button', {
               key: 'no',
               type: 'button',
@@ -2228,10 +2611,19 @@ window.__ModuleLoader__.load({
                 event.stopPropagation()
                 setConfirm(null)
               },
-            }, h(Icon, { name: 'close', size: 12 })),
+            }, h(Icon, { name: 'close', size: 13 })),
           ]
         }
         return [
+          h('button', {
+            key: 'note',
+            type: 'button',
+            title: t('newNoteHere'),
+            onClick: (event) => {
+              event.stopPropagation()
+              createNoteIn(folder.id)
+            },
+          }, h(Icon, { name: 'notePlus', size: 14 })),
           h('button', {
             key: 'add',
             type: 'button',
@@ -2239,9 +2631,9 @@ window.__ModuleLoader__.load({
             onClick: (event) => {
               event.stopPropagation()
               setPending({ kind: 'create', parentId: folder.id })
-              setExpanded((current) => new Set(current).add(folder.id))
+              openFolder(folder.id)
             },
-          }, h(Icon, { name: 'plus', size: 12 })),
+          }, h(Icon, { name: 'folderPlus', size: 14 })),
           h('button', {
             key: 'edit',
             type: 'button',
@@ -2250,7 +2642,7 @@ window.__ModuleLoader__.load({
               event.stopPropagation()
               setPending({ kind: 'rename', id: folder.id, value: folder.name })
             },
-          }, h(Icon, { name: 'pencil', size: 12 })),
+          }, h(Icon, { name: 'pencil', size: 13 })),
           h('button', {
             key: 'del',
             type: 'button',
@@ -2260,13 +2652,62 @@ window.__ModuleLoader__.load({
               event.stopPropagation()
               setConfirm({ kind: 'folder', id: folder.id })
             },
-          }, h(Icon, { name: 'trash', size: 12 })),
+          }, h(Icon, { name: 'trash', size: 13 })),
+        ]
+      }
+
+      /** What a note row offers on hover: a copy, or a delete that asks first. */
+      const noteActions = (note) => {
+        if (confirm !== null && confirm.kind === 'note' && confirm.id === note.id) {
+          return [
+            h('button', {
+              key: 'ok',
+              type: 'button',
+              'data-danger': '',
+              title: t('confirmRemove'),
+              onClick: (event) => {
+                event.stopPropagation()
+                removeNote(note.id)
+              },
+            }, h(Icon, { name: 'check', size: 13 })),
+            h('button', {
+              key: 'no',
+              type: 'button',
+              title: t('cancel'),
+              onClick: (event) => {
+                event.stopPropagation()
+                setConfirm(null)
+              },
+            }, h(Icon, { name: 'close', size: 13 })),
+          ]
+        }
+        return [
+          h('button', {
+            key: 'copy',
+            type: 'button',
+            title: t('duplicate'),
+            onClick: (event) => {
+              event.stopPropagation()
+              duplicateNote(note.id)
+            },
+          }, h(Icon, { name: 'copy', size: 14 })),
+          h('button', {
+            key: 'del',
+            type: 'button',
+            'data-danger': '',
+            title: `${t('remove')} — ${t('deleteNoteHint')}`,
+            onClick: (event) => {
+              event.stopPropagation()
+              setConfirm({ kind: 'note', id: note.id })
+            },
+          }, h(Icon, { name: 'trash', size: 13 })),
         ]
       }
 
       const roots = folders.filter((entry) => entry.parentId === null)
       const unfiled = filteredNotes.filter((note) => note.folderId === null)
       const searching = query.trim() !== ''
+      const unfiledOpen = searching || !collapsed.has(UNFILED)
       const recent = notes
         .slice()
         .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
@@ -2320,7 +2761,7 @@ window.__ModuleLoader__.load({
                 title: t('cancel'),
                 'aria-label': t('cancel'),
                 onClick: () => setError(null),
-              }, h(Icon, { name: 'close', size: 12 })),
+              }, h(Icon, { name: 'close', size: 13 })),
             )
           : null,
         h('div', { className: 'nb-body' },
@@ -2331,7 +2772,30 @@ window.__ModuleLoader__.load({
               h('span', { className: 'nb-row-count' },
                 searching ? `${filteredNotes.length} / ${notes.length}` : String(notes.length)),
             ),
-            h('div', { className: 'nb-tree-scroll' },
+            h(
+              'div',
+              {
+                className: 'nb-tree-scroll',
+                role: 'tree',
+                'aria-label': t('rootFolder'),
+                // The empty space below the rows takes a drop too: a folder
+                // goes back to the top level, a note comes out of its folder.
+                'data-drop': dnd.target === 'root' ? '' : undefined,
+                onDragOver: (event) => {
+                  if (event.target !== event.currentTarget || dragRef.current === null) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  dnd.enter('root')
+                },
+                onDragLeave: (event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) dnd.leave('root')
+                },
+                onDrop: (event) => {
+                  if (event.target !== event.currentTarget || dragRef.current === null) return
+                  event.preventDefault()
+                  dnd.drop('root')
+                },
+              },
               pending !== null && pending.kind === 'create' && pending.parentId === null
                 ? h(NameInput, {
                     placeholder: t('folderNamePlaceholder'),
@@ -2351,15 +2815,17 @@ window.__ModuleLoader__.load({
                       depth: 0,
                       folders,
                       notes: filteredNotes,
-                      expanded,
+                      collapsed,
                       onToggle: toggle,
                       selection,
                       onSelect: select,
                       actions: folderActions,
+                      noteActions,
                       forceOpen: searching,
                       renaming: pending !== null && pending.kind === 'rename' ? pending : null,
                       onRename: rename,
                       onCancelRename: () => setPending(null),
+                      dnd,
                       t,
                     }),
                     pending !== null && pending.kind === 'create' && pending.parentId === folder.id
@@ -2371,19 +2837,57 @@ window.__ModuleLoader__.load({
                       : null,
                   ),
                 ),
-              unfiled.length > 0
-                ? h('div', { className: 'nb-tree-group' },
-                    h('div', { className: 'nb-tree-group-label' }, t('unfiled')),
-                    ...unfiled.map((note) =>
-                      h(NoteRow, {
-                        key: note.id,
-                        note,
-                        depth: 0,
-                        active: selection.kind === 'note' && selection.id === note.id,
-                        onSelect: select,
-                        t,
-                      }),
+              // "Unfiled" folds like a folder and is where a note goes to leave
+              // its folder. It appears during a note drag even when empty.
+              unfiled.length > 0 || dnd.dragging?.kind === 'note'
+                ? h(
+                    'div',
+                    { className: 'nb-tree-group' },
+                    h(
+                      'div',
+                      {
+                        className: 'nb-row',
+                        'data-kind': 'section',
+                        role: 'treeitem',
+                        'aria-level': 1,
+                        'aria-expanded': unfiledOpen,
+                        tabIndex: 0,
+                        onClick: () => toggle(UNFILED),
+                        onKeyDown: (event) =>
+                          rowKeys(event, {
+                            onEnter: () => toggle(UNFILED),
+                            expand: () => {
+                              if (!unfiledOpen) toggle(UNFILED)
+                            },
+                            collapse: () => {
+                              if (unfiledOpen) toggle(UNFILED)
+                            },
+                          }),
+                        ...dropTarget(dnd, 'unfiled', () => dnd.dragging !== null && dnd.dragging.kind === 'note' && dnd.dragging.folderId !== null),
+                      },
+                      h(Caret, { open: unfiledOpen, onClick: () => toggle(UNFILED), t }),
+                      h('span', { className: 'nb-row-icon' }, h(Icon, { name: 'inbox', size: 16 })),
+                      h('span', { className: 'nb-row-label' }, t('unfiled')),
+                      h('span', { className: 'nb-row-count' }, String(unfiled.length)),
                     ),
+                    dnd.target === 'unfiled' ? h('div', { className: 'nb-drop-hint' }, t('dropToUnfile')) : null,
+                    unfiledOpen
+                      ? h(
+                          'div',
+                          { className: 'nb-children', role: 'group' },
+                          ...unfiled.map((note) =>
+                            h(NoteRow, {
+                              key: note.id,
+                              note,
+                              active: selection.kind === 'note' && selection.id === note.id,
+                              onSelect: select,
+                              actions: noteActions,
+                              dnd,
+                              t,
+                            }),
+                          ),
+                        )
+                      : null,
                   )
                 : null,
               state.status === 'ready' && notes.length === 0 && folders.length === 0
@@ -2427,7 +2931,11 @@ window.__ModuleLoader__.load({
                   onBusy: setBusy,
                   onRemove: removeNote,
                 }),
-            busy !== null ? h('div', { className: 'nb-status', style: { padding: '0 28px 8px' } }, busy) : null,
+            notice !== null
+              ? h('div', { className: 'nb-status', 'data-notice': '', style: { padding: '0 28px 8px' } }, notice)
+              : busy !== null
+                ? h('div', { className: 'nb-status', style: { padding: '0 28px 8px' } }, busy)
+                : null,
           ),
         ),
       )

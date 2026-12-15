@@ -492,6 +492,39 @@ async function dispatch(store, body) {
       return { folder }
     }
 
+    /**
+     * Re-parent a folder. Dragging in the tree is the only caller, so the
+     * checks are the ones a drop can get wrong: the target must exist, and a
+     * folder must not land inside its own subtree.
+     */
+    case 'folder.move': {
+      const id = typeof body.id === 'string' ? body.id : ''
+      if (id === '') throw new LocalNotebookError('missing-id', 'folder id is required')
+      const folder = await store.mutate((document) => {
+        const target = document.folders.find((entry) => entry.id === id)
+        if (target === undefined) throw new LocalNotebookError('not-found', 'folder not found', 404)
+        const parent = folderId(body.parentId)
+        if (parent !== null) {
+          if (!document.folders.some((entry) => entry.id === parent)) {
+            throw new LocalNotebookError('not-found', 'parent folder not found', 404)
+          }
+          // Walk up from the new parent; meeting the moved folder means it
+          // would become its own ancestor.
+          const seen = new Set()
+          let cursor = parent
+          while (cursor !== null && !seen.has(cursor)) {
+            if (cursor === id) throw new LocalNotebookError('cycle', 'a folder cannot move into its own subtree', 400)
+            seen.add(cursor)
+            const ancestor = document.folders.find((entry) => entry.id === cursor)
+            cursor = ancestor === undefined ? null : ancestor.parentId
+          }
+        }
+        target.parentId = parent
+        return { ...target }
+      })
+      return { folder }
+    }
+
     case 'folder.delete': {
       const id = typeof body.id === 'string' ? body.id : ''
       if (id === '') throw new LocalNotebookError('missing-id', 'folder id is required')
