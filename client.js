@@ -111,9 +111,14 @@ window.__ModuleLoader__.load({
       emptyNoteHint: '切到「编辑」开始写。',
       startWriting: '开始写',
       recent: '最近编辑',
-      showTree: '显示目录',
-      hideTree: '隐藏目录',
+      showTree: '显示文件夹栏',
+      hideTree: '隐藏文件夹栏',
       clearSearch: '清除搜索',
+      toc: '目录',
+      showToc: '显示目录',
+      hideToc: '收起目录',
+      tocEmpty: '这篇笔记还没有标题',
+      tocEmptyHint: '用 # 写一个标题，这里就会列出目录。',
       movedTo: '已移动到「{name}」',
       movedToUnfiled: '已移出文件夹',
       movedToRoot: '已移到顶层',
@@ -212,6 +217,11 @@ window.__ModuleLoader__.load({
       showTree: 'Show folders',
       hideTree: 'Hide folders',
       clearSearch: 'Clear search',
+      toc: 'Outline',
+      showToc: 'Show outline',
+      hideToc: 'Hide outline',
+      tocEmpty: 'No headings yet',
+      tocEmptyHint: 'Write a # heading and it appears here.',
       movedTo: 'Moved to “{name}”',
       movedToUnfiled: 'Moved out of its folder',
       movedToRoot: 'Moved to the top level',
@@ -412,12 +422,16 @@ window.__ModuleLoader__.load({
 /* Reading is set in the interface face: the notes here are working notes
    (accounts, links, commands), and a serif's thin strokes read as faint at
    this size. Structure and data share the same face; weight carries the
-   hierarchy. */
-.nb-scroll{flex:1;min-height:0;overflow:auto}
+   hierarchy. The outline on the right uses the folder tree's vocabulary:
+   same size, same caret, same active bar, so both directories read as one
+   system. */
+.nb-reader{flex:1;min-height:0;min-width:0;display:flex;position:relative}
+.nb-scroll{flex:1;min-width:0;min-height:0;overflow:auto}
 .nb-read{padding:18px 28px 64px;max-width:52rem;font-family:var(--nb-sans);font-size:15.5px;line-height:1.85;color:var(--nb-ink)}
 .nb-read>:first-child{margin-top:0}
 .nb-read h1,.nb-read h2,.nb-read h3,.nb-read h4,.nb-read h5,.nb-read h6{
-  font-family:var(--nb-sans);margin:1.6em 0 .5em;line-height:1.35;font-weight:600;letter-spacing:.01em}
+  font-family:var(--nb-sans);margin:1.6em 0 .5em;line-height:1.35;font-weight:600;letter-spacing:.01em;
+  scroll-margin-top:14px}
 .nb-read h1{font-size:1.55em;margin-top:.3em}
 .nb-read h2{font-size:1.3em;padding-bottom:.3em;border-bottom:.5px solid var(--nb-hair)}
 .nb-read h3{font-size:1.14em}
@@ -442,6 +456,31 @@ window.__ModuleLoader__.load({
 .nb-read th,.nb-read td{border:.5px solid var(--nb-edge);padding:6px 10px;text-align:left;vertical-align:top}
 .nb-read th{background:var(--nb-raised);font-weight:600}
 
+/* The outline: a narrow rail beside the reading page. */
+.nb-toc{width:216px;flex:none;display:flex;flex-direction:column;min-height:0;
+  border-left:.5px solid var(--nb-hair);background:var(--nb-tray)}
+.nb-toc-head{display:flex;align-items:center;gap:6px;padding:12px 8px 6px 16px;flex:none}
+.nb-toc-title{flex:1;font-size:13px;font-weight:600;color:var(--nb-ink);letter-spacing:.01em}
+.nb-toc-list{flex:1;min-height:0;overflow:auto;padding:0 10px 16px}
+.nb-toc-row{position:relative;display:flex;align-items:center;gap:4px;min-height:30px;border-radius:6px;
+  padding:0 6px 0 calc(2px + var(--nb-depth,0) * 14px);cursor:pointer;color:var(--nb-ink);font-size:13.5px;line-height:1.3;user-select:none}
+.nb-toc-row:hover{background:var(--nb-hover)}
+.nb-toc-row:focus-visible{outline:2px solid var(--nb-signal);outline-offset:-2px}
+.nb-toc-row[data-active]{background:var(--nb-signal-wash)}
+.nb-toc-row[data-active]::before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:2px;
+  border-radius:1px;background:var(--nb-signal)}
+.nb-toc-row[data-depth="0"] .nb-toc-label{font-weight:600}
+.nb-toc-row[data-active] .nb-toc-label{font-weight:600}
+.nb-toc-caret{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:4px;background:transparent;color:var(--nb-ink-soft);cursor:pointer;padding:0}
+.nb-toc-caret:hover{background:var(--nb-raised);color:var(--nb-ink)}
+.nb-toc-caret[data-empty]{visibility:hidden}
+.nb-toc-caret svg{transition:transform .16s var(--ds-ease-in-out,ease)}
+.nb-toc-caret[data-open] svg{transform:rotate(90deg)}
+.nb-toc-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 0}
+.nb-toc-empty{padding:6px 14px;font-size:12.5px;line-height:1.6;color:var(--nb-ink-soft)}
+.nb-toc-empty b{display:block;font-weight:600;color:var(--nb-ink)}
+
 /* Nothing selected, or nothing written yet: say what to do next. */
 .nb-blank{display:flex;flex-direction:column;justify-content:center;gap:8px;height:100%;padding:32px 48px;max-width:32rem}
 .nb-blank h2{margin:0;font-family:var(--nb-sans);font-size:17px;font-weight:600;color:var(--nb-ink)}
@@ -463,6 +502,8 @@ window.__ModuleLoader__.load({
 @media (max-width:860px){.nb-search{width:150px}.nb-tree{width:240px}}
 @media (max-width:720px){
   .nb-tree{position:absolute;left:0;top:0;bottom:0;z-index:6;box-shadow:0 8px 28px rgba(0,0,0,.18)}
+  .nb-toc{position:absolute;right:0;top:0;bottom:0;z-index:6;width:200px;background:var(--nb-paper);
+    box-shadow:0 8px 28px rgba(0,0,0,.18)}
   .nb-note-head{padding:14px 20px 0}
   .nb-textarea,.nb-read{padding-left:20px;padding-right:20px}
   .nb-editor-body::before{left:4px}
@@ -895,6 +936,8 @@ window.__ModuleLoader__.load({
         codeBlock: 'M2.5 3.5h11v9h-11z M6.6 6.3L5.1 8l1.5 1.7 M9.4 6.3L10.9 8 9.4 9.7',
         caretDown: 'M4.5 6.5l3.5 3.5 3.5-3.5',
         panel: 'M2.5 3.5h11v9h-11z M6.2 3.5v9',
+        toc: 'M3 4h10 M3 7.5h7 M3 11h4.5',
+        collapseRight: 'M9.5 4.5L6 8l3.5 3.5 M13 4.5L9.5 8l3.5 3.5',
         indent: 'M7 4.5h6.5 M7 8h6.5 M7 11.5h6.5 M2.8 6l2.4 2-2.4 2',
         outdent: 'M7 4.5h6.5 M7 8h6.5 M7 11.5h6.5 M5.2 6L2.8 8l2.4 2',
       }
@@ -1215,6 +1258,89 @@ window.__ModuleLoader__.load({
       })
     }
 
+    /* ── outline ───────────────────────────────────────────────────────── */
+
+    /**
+     * Nest a flat, document-order list of headings.
+     *
+     * Each heading's parent is the nearest heading before it with a lower
+     * level, so a skipped level (`#` then `###`) still nests under the one
+     * above it. `depth` counts nesting rather than headline levels, which is
+     * what the indentation should show.
+     */
+    function outlineOf(headings) {
+      const nodes = headings.map((heading, index) => ({ ...heading, id: index, depth: 0, children: [] }))
+      const roots = []
+      for (let i = 0; i < nodes.length; i++) {
+        let j = i - 1
+        while (j >= 0 && nodes[j].level >= nodes[i].level) j--
+        if (j >= 0) {
+          nodes[j].children.push(nodes[i])
+          nodes[i].depth = nodes[j].depth + 1
+        } else {
+          roots.push(nodes[i])
+        }
+      }
+      return roots
+    }
+
+    /** One outline entry plus the entries nested under it. */
+    function OutlineNode({ node, activeId, folded, onToggle, onJump, t }) {
+      const open = !folded.has(node.id)
+      return h(
+        'div',
+        null,
+        h(
+          'div',
+          {
+            className: 'nb-toc-row',
+            'data-depth': String(node.depth),
+            'data-active': activeId === node.id ? '' : undefined,
+            role: 'button',
+            tabIndex: 0,
+            title: node.text,
+            onClick: () => onJump(node.id),
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onJump(node.id)
+              }
+            },
+          },
+          h(
+            'button',
+            {
+              className: 'nb-toc-caret',
+              type: 'button',
+              tabIndex: -1,
+              'data-open': open ? '' : undefined,
+              'data-empty': node.children.length === 0 ? '' : undefined,
+              'aria-label': open ? t('collapse') : t('expand'),
+              onClick: (event) => {
+                event.stopPropagation()
+                onToggle(node.id)
+              },
+            },
+            h(Icon, { name: 'chevron', size: 12, weight: 1.7 }),
+          ),
+          h('span', { className: 'nb-toc-label' }, node.text === '' ? t('untitled') : node.text),
+        ),
+        open
+          ? node.children.map((child) =>
+              h(OutlineNode, { key: child.id, node: child, activeId, folded, onToggle, onJump, t }),
+            )
+          : null,
+      )
+    }
+
+    /** The typeset headings inside `root`, leaving out the blank-state placeholder. */
+    function headingsIn(root) {
+      if (root === null) return []
+      return Array.from(root.querySelectorAll('.nb-read h1,.nb-read h2,.nb-read h3,.nb-read h4,.nb-read h5,.nb-read h6')).filter(
+        (element) => element.closest('.nb-blank') === null,
+      )
+    }
+
     /* ── note surface ───────────────────────────────────────────────────── */
 
     /** A full date and time for the note's own meta line. */
@@ -1297,6 +1423,8 @@ window.__ModuleLoader__.load({
     const HOVER_OPEN_MS = 650
     /** Where the editor's side-by-side preview choice is remembered between notes. */
     const PREVIEW_KEY = 'dsh-local_notebook:preview-open'
+    /** Where the reading outline's shown/hidden choice is remembered between notes. */
+    const TOC_KEY = 'dsh-local_notebook:toc-open'
 
     /**
      * Offsets of the URL inside an image template, so the insert selects it.
@@ -1367,10 +1495,17 @@ window.__ModuleLoader__.load({
       const [content, setContent] = useState(note.content)
       const [previewContent, setPreviewContent] = useState(note.content)
       const [previewOpen, setPreviewOpen] = useState(() => readFlag(PREVIEW_KEY, true))
+      const [tocOpen, setTocOpen] = useState(() => readFlag(TOC_KEY, true))
+      const [headings, setHeadings] = useState([])
+      const [activeHeading, setActiveHeading] = useState(-1)
+      const [folded, setFolded] = useState(() => new Set())
       const [dirty, setDirty] = useState(false)
       const [saving, setSaving] = useState(false)
       const areaRef = useRef(null)
       const previewRef = useRef(null)
+      const scrollRef = useRef(null)
+      /** Until when a jump's own scrolling must not override the active heading. */
+      const jumpLockRef = useRef(0)
       const headingMenuRef = useRef(null)
       const folderMenuRef = useRef(null)
       const cheatRef = useRef(null)
@@ -1412,6 +1547,61 @@ window.__ModuleLoader__.load({
           return next
         })
       }, [])
+
+      /** Show or hide the outline, remembering the choice. */
+      const toggleToc = useCallback(() => {
+        setTocOpen((open) => {
+          const next = !open
+          try {
+            window.localStorage.setItem(TOC_KEY, next ? '1' : '0')
+          } catch {
+            /* private browsing: the choice simply does not persist */
+          }
+          return next
+        })
+      }, [])
+
+      /** The headings of the typeset note, read from the DOM so they match what the reader sees. */
+      useEffect(() => {
+        const root = scrollRef.current
+        if (mode !== 'read' || root === null) {
+          setHeadings([])
+          setActiveHeading(-1)
+          return
+        }
+        const found = headingsIn(root)
+        setHeadings(found.map((element) => ({ level: Number(element.tagName[1]), text: element.textContent.trim() })))
+        setActiveHeading(found.length > 0 ? 0 : -1)
+      }, [mode, content])
+
+      /** Mark the last heading above the reading line as the current one. */
+      const syncHeading = useCallback(() => {
+        const root = scrollRef.current
+        if (root === null) return
+        // Right after a jump the page is still settling, and a short note
+        // cannot bring the target to the top; keep what the reader clicked.
+        if (Date.now() < jumpLockRef.current) return
+        const top = root.getBoundingClientRect().top + 28
+        let current = -1
+        headingsIn(root).forEach((element, index) => {
+          if (element.getBoundingClientRect().top <= top) current = index
+        })
+        setActiveHeading(current)
+      }, [])
+
+      /** Scroll the reading page to a heading and mark it current. */
+      const jumpTo = useCallback((id) => {
+        const root = scrollRef.current
+        if (root === null) return
+        const target = headingsIn(root)[id]
+        if (target === undefined) return
+        const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        jumpLockRef.current = Date.now() + 700
+        target.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+        setActiveHeading(id)
+      }, [])
+
+      const outline = useMemo(() => outlineOf(headings), [headings])
 
       useEffect(() => {
         setTitle(note.title)
@@ -2013,6 +2203,18 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', 'data-active': mode === 'read' ? '' : undefined, onClick: () => setMode('read') }, t('read')),
             h('button', { type: 'button', 'data-active': mode === 'edit' ? '' : undefined, onClick: () => setMode('edit') }, t('edit')),
           ),
+          // Reading has one tool of its own: the outline beside the page.
+          mode === 'read'
+            ? h('button', {
+                type: 'button',
+                className: 'nb-mdbtn',
+                title: tocOpen ? t('hideToc') : t('showToc'),
+                'aria-label': tocOpen ? t('hideToc') : t('showToc'),
+                'aria-pressed': tocOpen,
+                'data-active': tocOpen ? '' : undefined,
+                onClick: toggleToc,
+              }, h(Icon, { name: 'toc', size: 14 }), t('toc'))
+            : null,
           mode === 'edit'
             ? h('span', { className: 'nb-anchor', ref: headingMenuRef },
                 h('button', {
@@ -2214,19 +2416,68 @@ window.__ModuleLoader__.load({
                   )
                 : null,
             )
-          : h('div', { className: 'nb-scroll' },
-              h('div', { className: 'nb-read' },
-                content.trim() === ''
-                  ? h('div', { className: 'nb-blank' },
-                      h('h2', null, t('emptyNote')),
-                      h('p', null, t('emptyNoteHint')),
-                      h('div', { className: 'nb-blank-actions' },
-                        h('button', { type: 'button', className: 'nb-btn nb-btn-primary', onClick: () => setMode('edit') },
-                          h(Icon, { name: 'pencil', size: 13 }), t('startWriting')),
-                      ),
-                    )
-                  : renderMarkdown(content),
+          : h(
+              'div',
+              { className: 'nb-reader' },
+              h(
+                'div',
+                { className: 'nb-scroll', ref: scrollRef, onScroll: syncHeading },
+                h(
+                  'div',
+                  { className: 'nb-read' },
+                  content.trim() === ''
+                    ? h('div', { className: 'nb-blank' },
+                        h('h2', null, t('emptyNote')),
+                        h('p', null, t('emptyNoteHint')),
+                        h('div', { className: 'nb-blank-actions' },
+                          h('button', { type: 'button', className: 'nb-btn nb-btn-primary', onClick: () => setMode('edit') },
+                            h(Icon, { name: 'pencil', size: 13 }), t('startWriting')),
+                        ),
+                      )
+                    : renderMarkdown(content),
+                ),
               ),
+              tocOpen
+                ? h(
+                    'aside',
+                    { className: 'nb-toc', 'aria-label': t('toc') },
+                    h(
+                      'div',
+                      { className: 'nb-toc-head' },
+                      h('span', { className: 'nb-toc-title' }, t('toc')),
+                      h('button', {
+                        type: 'button',
+                        className: 'nb-btn nb-btn-icon',
+                        title: t('hideToc'),
+                        'aria-label': t('hideToc'),
+                        onClick: toggleToc,
+                      }, h(Icon, { name: 'collapseRight', size: 14 })),
+                    ),
+                    h(
+                      'div',
+                      { className: 'nb-toc-list' },
+                      outline.length === 0
+                        ? h('div', { className: 'nb-toc-empty' }, h('b', null, t('tocEmpty')), t('tocEmptyHint'))
+                        : outline.map((node) =>
+                            h(OutlineNode, {
+                              key: node.id,
+                              node,
+                              activeId: activeHeading,
+                              folded,
+                              onToggle: (id) =>
+                                setFolded((current) => {
+                                  const next = new Set(current)
+                                  if (next.has(id)) next.delete(id)
+                                  else next.add(id)
+                                  return next
+                                }),
+                              onJump: jumpTo,
+                              t,
+                            }),
+                          ),
+                    ),
+                  )
+                : null,
             ),
       )
     }
