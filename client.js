@@ -237,7 +237,6 @@ window.__ModuleLoader__.load({
   --nb-signal:var(--dsw-alias-brand-primary);
   --nb-signal-wash:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent);
   --nb-signal-line:color-mix(in srgb,var(--dsw-alias-brand-primary) 50%,transparent);
-  --nb-serif:'Songti SC','Noto Serif CJK SC','Source Han Serif SC','STSong',Georgia,'Times New Roman',serif;
   --nb-sans:var(--dsw-font-family,-apple-system,'PingFang SC',sans-serif);
   --nb-mono:var(--ds-font-family-code);
   box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-height:0;
@@ -285,7 +284,7 @@ window.__ModuleLoader__.load({
 /* Every label sits in the primary ink. Hierarchy comes from weight, glyph
    and the thread rail, never from making text fainter. */
 .nb-row{position:relative;display:flex;align-items:center;gap:6px;border-radius:6px;min-height:32px;
-  padding:0 6px 0 4px;cursor:pointer;color:var(--nb-ink);font-size:13.5px;line-height:1.3;user-select:none}
+  padding:0 6px 0 4px;cursor:pointer;color:var(--nb-ink);font-size:14px;line-height:1.3;user-select:none}
 .nb-row:hover{background:var(--nb-hover)}
 .nb-row:focus-visible{outline:2px solid var(--nb-signal);outline-offset:-2px}
 .nb-row[data-active]{background:var(--nb-signal-wash)}
@@ -307,7 +306,7 @@ window.__ModuleLoader__.load({
 .nb-row-icon{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--nb-ink-soft)}
 .nb-row[data-kind=folder] .nb-row-icon{color:var(--nb-ink)}
 .nb-row-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 0}
-.nb-row-count{flex:none;min-width:16px;text-align:right;font-size:11.5px;color:var(--nb-ink-soft);
+.nb-row-count{flex:none;min-width:16px;text-align:right;font-size:12px;color:var(--nb-ink-soft);
   font-variant-numeric:tabular-nums}
 
 /* Row actions float over the count instead of replacing it, so the label
@@ -405,20 +404,23 @@ window.__ModuleLoader__.load({
 .nb-editor-body::before{content:'';position:absolute;left:10px;top:14px;bottom:14px;width:1px;
   background:color-mix(in srgb,var(--nb-ink) 30%,transparent);pointer-events:none}
 .nb-textarea{flex:1;resize:none;border:0;outline:none;background:transparent;padding:14px 28px 40px;
-  font-family:var(--nb-mono);font-size:13.5px;line-height:1.8;color:var(--nb-ink);tab-size:2}
+  font-family:var(--nb-mono);font-size:14.5px;line-height:1.75;color:var(--nb-ink);tab-size:2}
 .nb-textarea::placeholder{color:var(--nb-ink-ghost)}
 .nb-preview{flex:1;min-width:0;min-height:0;overflow:auto;border-left:.5px solid var(--nb-hair)}
 .nb-preview-hint{padding:18px 28px;font-size:13px;color:var(--nb-ink-faint)}
 
-/* Reading is typeset: prose in a serif, structure and data in the interface face. */
+/* Reading is set in the interface face: the notes here are working notes
+   (accounts, links, commands), and a serif's thin strokes read as faint at
+   this size. Structure and data share the same face; weight carries the
+   hierarchy. */
 .nb-scroll{flex:1;min-height:0;overflow:auto}
-.nb-read{padding:18px 28px 64px;max-width:52rem;font-family:var(--nb-serif);font-size:15px;line-height:1.85;color:var(--nb-ink)}
+.nb-read{padding:18px 28px 64px;max-width:52rem;font-family:var(--nb-sans);font-size:15.5px;line-height:1.85;color:var(--nb-ink)}
 .nb-read>:first-child{margin-top:0}
 .nb-read h1,.nb-read h2,.nb-read h3,.nb-read h4,.nb-read h5,.nb-read h6{
   font-family:var(--nb-sans);margin:1.6em 0 .5em;line-height:1.35;font-weight:600;letter-spacing:.01em}
-.nb-read h1{font-size:1.6em;margin-top:.3em}
+.nb-read h1{font-size:1.55em;margin-top:.3em}
 .nb-read h2{font-size:1.3em;padding-bottom:.3em;border-bottom:.5px solid var(--nb-hair)}
-.nb-read h3{font-size:1.12em}
+.nb-read h3{font-size:1.14em}
 .nb-read h4,.nb-read h5,.nb-read h6{font-size:1em}
 .nb-read p{margin:.75em 0}
 .nb-read ul,.nb-read ol{margin:.75em 0;padding-left:1.6em}
