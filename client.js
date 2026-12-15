@@ -119,6 +119,12 @@ window.__ModuleLoader__.load({
       hideToc: '收起目录',
       tocEmpty: '这篇笔记还没有标题',
       tocEmptyHint: '用 # 写一个标题，这里就会列出目录。',
+      font: '阅读字体',
+      fontSans: '黑体',
+      fontSerif: '宋体',
+      fontKai: '楷体',
+      fontCustom: '自定义字体…',
+      fontCustomPlaceholder: '本机已安装的字体名',
       movedTo: '已移动到「{name}」',
       movedToUnfiled: '已移出文件夹',
       movedToRoot: '已移到顶层',
@@ -222,6 +228,12 @@ window.__ModuleLoader__.load({
       hideToc: 'Hide outline',
       tocEmpty: 'No headings yet',
       tocEmptyHint: 'Write a # heading and it appears here.',
+      font: 'Reading font',
+      fontSans: 'Sans',
+      fontSerif: 'Serif',
+      fontKai: 'Kai',
+      fontCustom: 'Custom font…',
+      fontCustomPlaceholder: 'Name of a font installed here',
       movedTo: 'Moved to “{name}”',
       movedToUnfiled: 'Moved out of its folder',
       movedToRoot: 'Moved to the top level',
@@ -380,6 +392,7 @@ window.__ModuleLoader__.load({
 .nb-pop-check{flex:none;width:14px;display:flex;align-items:center;justify-content:center;opacity:0}
 .nb-pop-item[data-active] .nb-pop-check{opacity:1}
 .nb-pop-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-pop-custom{width:220px;padding:3px 2px}
 .nb-cheat-pop{width:min(580px,calc(100vw - 56px));max-height:min(62vh,440px);overflow:auto;padding:12px 14px 10px}
 .nb-cheat-title{font-size:12px;font-weight:600;color:var(--nb-ink-soft);margin-bottom:8px}
 .nb-cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:6px 18px}
@@ -427,10 +440,10 @@ window.__ModuleLoader__.load({
    system. */
 .nb-reader{flex:1;min-height:0;min-width:0;display:flex;position:relative}
 .nb-scroll{flex:1;min-width:0;min-height:0;overflow:auto}
-.nb-read{padding:18px 28px 64px;max-width:52rem;font-family:var(--nb-sans);font-size:15.5px;line-height:1.85;color:var(--nb-ink)}
+.nb-read{padding:18px 28px 64px;max-width:52rem;font-family:var(--nb-reading,var(--nb-sans));font-size:15.5px;line-height:1.85;color:var(--nb-ink)}
 .nb-read>:first-child{margin-top:0}
 .nb-read h1,.nb-read h2,.nb-read h3,.nb-read h4,.nb-read h5,.nb-read h6{
-  font-family:var(--nb-sans);margin:1.6em 0 .5em;line-height:1.35;font-weight:600;letter-spacing:.01em;
+  font-family:inherit;margin:1.6em 0 .5em;line-height:1.35;font-weight:600;letter-spacing:.01em;
   scroll-margin-top:14px}
 .nb-read h1{font-size:1.55em;margin-top:.3em}
 .nb-read h2{font-size:1.3em;padding-bottom:.3em;border-bottom:.5px solid var(--nb-hair)}
@@ -1425,6 +1438,41 @@ window.__ModuleLoader__.load({
     const PREVIEW_KEY = 'dsh-local_notebook:preview-open'
     /** Where the reading outline's shown/hidden choice is remembered between notes. */
     const TOC_KEY = 'dsh-local_notebook:toc-open'
+    /** Where the reading face is remembered. */
+    const FONT_KEY = 'dsh-local_notebook:font'
+
+    /**
+     * Faces for reading, all shipped with the operating system so the plugin
+     * carries no font files. Each stack falls through to the next name when
+     * one is missing, and ends in the generic family.
+     */
+    const READING_FONTS = [
+      { key: 'sans', labelKey: 'fontSans', stack: 'var(--dsw-font-family,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif)' },
+      { key: 'serif', labelKey: 'fontSerif', stack: '"Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun","STSong",Georgia,"Times New Roman",serif' },
+      { key: 'kai', labelKey: 'fontKai', stack: '"Kaiti SC","STKaiti","KaiTi","楷体","Noto Serif CJK SC","Songti SC",serif' },
+    ]
+
+    /** The remembered face, or the default when nothing usable is stored. */
+    function readFont() {
+      try {
+        const raw = window.localStorage.getItem(FONT_KEY)
+        if (raw === null) return READING_FONTS[0]
+        const parsed = JSON.parse(raw)
+        if (parsed !== null && parsed.key === 'custom' && typeof parsed.stack === 'string' && parsed.stack.trim() !== '') {
+          return { key: 'custom', stack: parsed.stack.trim() }
+        }
+        return READING_FONTS.find((font) => parsed !== null && parsed.key === font.key) ?? READING_FONTS[0]
+      } catch {
+        return READING_FONTS[0]
+      }
+    }
+
+    /** What the font button and the custom entry call a face. */
+    function fontLabel(font, t) {
+      if (font.key === 'custom') return font.stack.split(',')[0].replace(/["']/g, '').trim()
+      const preset = READING_FONTS.find((entry) => entry.key === font.key)
+      return preset === undefined ? t('fontSans') : t(preset.labelKey)
+    }
 
     /**
      * Offsets of the URL inside an image template, so the insert selects it.
@@ -1475,12 +1523,14 @@ window.__ModuleLoader__.load({
     }
 
     /** The editor or reader for one note, with autosave and image paste. */
-    function NoteSurface({ note, folders, t, onSaved, onError, onBusy, onRemove }) {
+    function NoteSurface({ note, folders, t, readingFont, onReadingFont, onSaved, onError, onBusy, onRemove }) {
       const [mode, setMode] = useState('read')
       const [removeAsk, setRemoveAsk] = useState(false)
       const [cheatOpen, setCheatOpen] = useState(() => readFlag(CHEAT_KEY, false))
       const [headingMenuOpen, setHeadingMenuOpen] = useState(false)
       const [folderMenuOpen, setFolderMenuOpen] = useState(false)
+      const [fontMenuOpen, setFontMenuOpen] = useState(false)
+      const [fontAsking, setFontAsking] = useState(false)
       const [activePrefixes, setActivePrefixes] = useState({
         heading: 0,
         list: false,
@@ -1508,6 +1558,7 @@ window.__ModuleLoader__.load({
       const jumpLockRef = useRef(0)
       const headingMenuRef = useRef(null)
       const folderMenuRef = useRef(null)
+      const fontMenuRef = useRef(null)
       const cheatRef = useRef(null)
       const timerRef = useRef(null)
       const pendingTitleRef = useRef(note.title)
@@ -2071,6 +2122,7 @@ window.__ModuleLoader__.load({
 
       useDismiss(headingMenuRef, headingMenuOpen, setHeadingMenuOpen)
       useDismiss(folderMenuRef, folderMenuOpen, setFolderMenuOpen)
+      useDismiss(fontMenuRef, fontMenuOpen, setFontMenuOpen)
       useDismiss(cheatRef, cheatOpen, setCheatOpen)
 
       /** Leaving edit mode must not leave a menu hanging over the reader. */
@@ -2078,6 +2130,10 @@ window.__ModuleLoader__.load({
         if (mode !== 'edit') {
           setHeadingMenuOpen(false)
           setCheatOpen(false)
+        }
+        if (mode !== 'read') {
+          setFontMenuOpen(false)
+          setFontAsking(false)
         }
       }, [mode])
 
@@ -2214,6 +2270,82 @@ window.__ModuleLoader__.load({
                 'data-active': tocOpen ? '' : undefined,
                 onClick: toggleToc,
               }, h(Icon, { name: 'toc', size: 14 }), t('toc'))
+            : null,
+          // The reading face: the button names the current font and each
+          // menu entry is set in its own font, so the choice can be seen.
+          mode === 'read'
+            ? h(
+                'span',
+                { className: 'nb-anchor', ref: fontMenuRef },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'nb-mdbtn nb-mdbtn-menu',
+                    title: t('font'),
+                    'aria-label': t('font'),
+                    'aria-haspopup': 'menu',
+                    'aria-expanded': fontMenuOpen,
+                    'data-active': fontMenuOpen ? '' : undefined,
+                    onClick: () => {
+                      setFontAsking(false)
+                      setFontMenuOpen((open) => !open)
+                    },
+                  },
+                  h('span', { style: { fontFamily: readingFont.stack } }, fontLabel(readingFont, t)),
+                  h(Icon, { name: 'caretDown', size: 10 }),
+                ),
+                fontMenuOpen
+                  ? h(
+                      'div',
+                      { className: 'nb-pop nb-pop-below', role: 'menu' },
+                      ...READING_FONTS.map((font) =>
+                        h(
+                          'button',
+                          {
+                            key: font.key,
+                            type: 'button',
+                            role: 'menuitem',
+                            className: 'nb-pop-item',
+                            'data-active': readingFont.key === font.key ? '' : undefined,
+                            onClick: () => {
+                              onReadingFont(font)
+                              setFontMenuOpen(false)
+                            },
+                          },
+                          h('span', { className: 'nb-pop-check' }, h(Icon, { name: 'check', size: 12 })),
+                          h('span', { className: 'nb-pop-name', style: { fontFamily: font.stack } }, t(font.labelKey)),
+                        ),
+                      ),
+                      fontAsking
+                        ? h(
+                            'div',
+                            { className: 'nb-pop-custom' },
+                            h(NameInput, {
+                              value: readingFont.key === 'custom' ? readingFont.stack : '',
+                              placeholder: t('fontCustomPlaceholder'),
+                              onSubmit: (name) => {
+                                onReadingFont({ key: 'custom', stack: name })
+                                setFontMenuOpen(false)
+                              },
+                              onCancel: () => setFontAsking(false),
+                            }),
+                          )
+                        : h(
+                            'button',
+                            {
+                              type: 'button',
+                              role: 'menuitem',
+                              className: 'nb-pop-item',
+                              'data-active': readingFont.key === 'custom' ? '' : undefined,
+                              onClick: () => setFontAsking(true),
+                            },
+                            h('span', { className: 'nb-pop-check' }, h(Icon, { name: 'check', size: 12 })),
+                            h('span', { className: 'nb-pop-name' }, t('fontCustom')),
+                          ),
+                      )
+                  : null,
+              )
             : null,
           mode === 'edit'
             ? h('span', { className: 'nb-anchor', ref: headingMenuRef },
@@ -2505,6 +2637,9 @@ window.__ModuleLoader__.load({
       const [collapsed, setCollapsed] = useState(() => readSet(COLLAPSED_KEY))
       const [query, setQuery] = useState('')
       const [treeOpen, setTreeOpen] = useState(() => readFlag(TREE_KEY, true))
+      // The reading face is a panel-wide preference; the host root carries it
+      // as a variable so both the reader and the live preview follow.
+      const [readingFont, setReadingFont] = useState(readFont)
       const [pending, setPending] = useState(null)
       const [confirm, setConfirm] = useState(null)
       const [error, setError] = useState(null)
@@ -2520,6 +2655,14 @@ window.__ModuleLoader__.load({
       const noticeTimer = useRef(null)
 
       useEffect(() => writeSet(COLLAPSED_KEY, collapsed), [collapsed])
+
+      useEffect(() => {
+        try {
+          window.localStorage.setItem(FONT_KEY, JSON.stringify(readingFont))
+        } catch {
+          /* private browsing: the choice simply does not persist */
+        }
+      }, [readingFont])
 
       useEffect(
         () => () => {
@@ -2968,7 +3111,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'nb-host' },
+        { className: 'nb-host', style: { '--nb-reading': readingFont.stack } },
         h('div', { className: 'nb-head' },
           h('button', {
             type: 'button',
@@ -3179,6 +3322,8 @@ window.__ModuleLoader__.load({
                   note: activeNote,
                   folders,
                   t,
+                  readingFont,
+                  onReadingFont: setReadingFont,
                   onSaved,
                   onError: setError,
                   onBusy: setBusy,
