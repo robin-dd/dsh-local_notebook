@@ -11,6 +11,74 @@
  * @module dsh-local_notebook/client
  */
 
+/** True when the line starting at `lineStart` belongs to a fenced code block. */
+function isFencedCode(value, lineStart) {
+  let fence = null
+  const preceding = value.slice(0, lineStart).split('\n').slice(0, -1)
+  for (const line of preceding) {
+    if (fence === null) {
+      const opening = /^(```|~~~)\s*[\w+#.-]*\s*$/.exec(line)
+      if (opening !== null) fence = opening[1]
+    } else if (line.startsWith(fence)) {
+      fence = null
+    }
+  }
+  return fence !== null
+}
+
+/**
+ * Compute the Markdown list edit for one unmodified Enter keypress.
+ *
+ * Returning null leaves the key to the textarea's native behavior. A real edit
+ * carries both the next value and the collapsed caret so the controlled input
+ * never has to infer where continued item text belongs.
+ */
+function continueListItem(value, selectionStart, selectionEnd) {
+  if (selectionStart !== selectionEnd) return null
+  const lineStart = value.lastIndexOf('\n', Math.max(0, selectionStart - 1)) + 1
+  const breakAt = value.indexOf('\n', selectionStart)
+  const lineEnd = breakAt === -1 ? value.length : breakAt
+  // List-looking text inside a fenced code block is code, not Markdown syntax.
+  if (isFencedCode(value, lineStart)) return null
+
+  const match = /^(\s*)([-*+]|(\d+)([.)]))(\s+)(.*)$/.exec(value.slice(lineStart, lineEnd))
+  if (match === null || selectionStart - lineStart < match[0].length - match[6].length) return null
+
+  // Pressing Enter on an empty item removes that item rather than manufacturing
+  // an endless run of empty bullets. The newline after the line is retained.
+  if (match[6].trim() === '') {
+    const next = value.slice(0, lineStart) + value.slice(lineEnd)
+    return { value: next, selectionStart: lineStart, selectionEnd: lineStart }
+  }
+
+  const marker = match[3] === undefined ? match[2] : `${Number(match[3]) + 1}${match[4]}`
+  const insertion = `\n${match[1]}${marker}${match[5]}`
+  const caret = selectionStart + insertion.length
+  return {
+    value: value.slice(0, selectionStart) + insertion + value.slice(selectionEnd),
+    selectionStart: caret,
+    selectionEnd: caret,
+  }
+}
+
+/**
+ * Serialize saves per note while allowing different notes to save independently.
+ *
+ * Every caller receives its own result, a failed save does not poison the
+ * queue, and the map entry is released after the last queued request settles.
+ */
+function createSaveCoordinator(transport) {
+  const tails = new Map()
+  return (id, payload) => {
+    const previous = tails.get(id) ?? Promise.resolve()
+    const run = previous.catch(() => undefined).then(() => transport(id, payload))
+    tails.set(id, run)
+    return run.finally(() => {
+      if (tails.get(id) === run) tails.delete(id)
+    })
+  }
+}
+
 window.__ModuleLoader__.load({
   id: 'dsh-local_notebook',
   factory(require) {
@@ -41,6 +109,7 @@ window.__ModuleLoader__.load({
       save: '保存',
       saved: '已保存',
       saving: '保存中…',
+      savingDirty: '保存中，有更改待保存…',
       unsaved: '未保存',
       edit: '编辑',
       read: '阅览',
@@ -69,7 +138,7 @@ window.__ModuleLoader__.load({
       preview: '预览',
       previewHint: '这里会随输入显示排版后的效果。',
       mdSyntaxTitle: 'Markdown 语法速查',
-      mdSyntaxHint: '点任意一条语法可直接插入；选中文字后用工具栏按钮可以套用或取消。',
+      mdSyntaxHint: '点任意一条语法可直接插入；选中文字后用工具栏按钮可以套用或取消。列表项 Enter 续写，空项 Enter 退出，Shift+Enter 仅换行；Tab 缩进一级，Shift+Tab 减少一级；普通文本 Tab 输入两个空格。',
       mdHeading: '标题',
       mdHeadingLevel: '标题级别',
       mdParagraph: '正文',
@@ -150,6 +219,7 @@ window.__ModuleLoader__.load({
       save: 'Save',
       saved: 'Saved',
       saving: 'Saving…',
+      savingDirty: 'Saving; newer edits are pending…',
       unsaved: 'Unsaved',
       edit: 'Edit',
       read: 'Read',
@@ -178,7 +248,7 @@ window.__ModuleLoader__.load({
       preview: 'Preview',
       previewHint: 'The typeset result appears here as you type.',
       mdSyntaxTitle: 'Markdown cheat sheet',
-      mdSyntaxHint: 'Click any syntax to insert it; select text, then use the toolbar to mark or unmark it.',
+      mdSyntaxHint: 'Click any syntax to insert it; select text, then use the toolbar to mark or unmark it. Enter continues a list, Enter on an empty item exits, and Shift+Enter only adds a line break. Tab indents a list item and Shift+Tab outdents it. In plain text, Tab inserts two spaces.',
       mdHeading: 'Heading',
       mdHeadingLevel: 'Heading level',
       mdParagraph: 'Paragraph',
@@ -909,6 +979,9 @@ window.__ModuleLoader__.load({
       return parsed.result
     }
 
+    /** Shared across note remounts so an old editor cannot overtake a newer save. */
+    const saveNote = createSaveCoordinator((id, payload) => call('note.save', { id, ...payload }))
+
     /** Read one clipboard `File` as a base64 data URL. */
     function readAsDataUrl(file) {
       return new Promise((resolve, reject) => {
@@ -1523,7 +1596,7 @@ window.__ModuleLoader__.load({
     }
 
     /** The editor or reader for one note, with autosave and image paste. */
-    function NoteSurface({ note, folders, t, readingFont, onReadingFont, onSaved, onError, onBusy, onRemove }) {
+    function NoteSurface({ note, folders, t, readingFont, onReadingFont, onSaved, onError, onBusy, onRemove, saveNote }) {
       const [mode, setMode] = useState('read')
       const [removeAsk, setRemoveAsk] = useState(false)
       const [cheatOpen, setCheatOpen] = useState(() => readFlag(CHEAT_KEY, false))
@@ -1563,6 +1636,10 @@ window.__ModuleLoader__.load({
       const timerRef = useRef(null)
       const pendingTitleRef = useRef(note.title)
       const pendingContentRef = useRef(note.content)
+      /** Distinguish edits made after a save started from the snapshot it sent. */
+      const editVersionRef = useRef(0)
+      /** Only the newest request may clear the shared saving indicator. */
+      const saveRequestRef = useRef(0)
 
       /**
        * Feed the preview from a slightly delayed copy of the text.
@@ -1654,13 +1731,12 @@ window.__ModuleLoader__.load({
 
       const outline = useMemo(() => outlineOf(headings), [headings])
 
-      useEffect(() => {
-        setTitle(note.title)
-        setContent(note.content)
-        setDirty(false)
-        pendingTitleRef.current = note.title
-        pendingContentRef.current = note.content
-      }, [note.id, note.title, note.content])
+      /**
+       * NoteSurface is keyed by note id, so local text is initialized on mount.
+       * Save responses must not be copied back into the controlled textarea:
+       * doing so overwrites keystrokes made while the request was in flight and
+       * makes the browser move the caret to the end of the replacement value.
+       */
 
       /** Persist the pending values, collapsing bursts into one request. */
       const flush = useCallback(async () => {
@@ -1670,22 +1746,31 @@ window.__ModuleLoader__.load({
         }
         const nextTitle = pendingTitleRef.current
         const nextContent = pendingContentRef.current
+        const editVersion = editVersionRef.current
+        const request = ++saveRequestRef.current
         setSaving(true)
         onBusy(t('saving'))
         try {
-          const result = await call('note.save', { id: note.id, title: nextTitle, content: nextContent })
-          setDirty(false)
-          onSaved(result.note)
+          const result = await saveNote(note.id, { title: nextTitle, content: nextContent })
+          // A newer edit owns the editor and the dirty state. Its own scheduled
+          // save will publish it; this older snapshot must not replace it.
+          if (editVersion === editVersionRef.current) {
+            setDirty(false)
+            onSaved(result.note)
+          }
         } catch (error) {
           onError(error)
         } finally {
-          setSaving(false)
-          onBusy(null)
+          if (request === saveRequestRef.current) {
+            setSaving(false)
+            onBusy(null)
+          }
         }
-      }, [note.id, onSaved, onError, onBusy, t])
+      }, [note.id, onSaved, onError, onBusy, t, saveNote])
 
       /** Mark dirty and schedule the debounced save. */
       const schedule = useCallback(() => {
+        editVersionRef.current += 1
         setDirty(true)
         if (timerRef.current !== null) clearTimeout(timerRef.current)
         timerRef.current = setTimeout(() => {
@@ -1696,19 +1781,18 @@ window.__ModuleLoader__.load({
 
       useEffect(
         () => () => {
-          if (timerRef.current !== null) {
-            clearTimeout(timerRef.current)
-            timerRef.current = null
-            if (pendingTitleRef.current !== note.title || pendingContentRef.current !== note.content) {
-              call('note.save', {
-                id: note.id,
-                title: pendingTitleRef.current,
-                content: pendingContentRef.current,
-              }).catch(() => undefined)
-            }
-          }
+          if (timerRef.current === null) return
+          clearTimeout(timerRef.current)
+          timerRef.current = null
+          // A live debounce timer itself proves this snapshot was not flushed.
+          // Save it even when it equals the mount-time props: the server may
+          // already hold a different, more recently acknowledged value.
+          saveNote(note.id, {
+            title: pendingTitleRef.current,
+            content: pendingContentRef.current,
+          }).then((result) => onSaved(result.note)).catch(() => undefined)
         },
-        [note.id, note.title, note.content],
+        [note.id, saveNote, onSaved],
       )
 
       useEffect(() => {
@@ -1905,14 +1989,16 @@ window.__ModuleLoader__.load({
        * a second click acts on the same lines.
        */
       const editLines = useCallback(
-        (transform) => {
+        (transform, touchedOnly = false) => {
           const area = areaRef.current
           const current = pendingContentRef.current
           const start = area === null ? current.length : area.selectionStart
           const end = area === null ? current.length : area.selectionEnd
-          const lineStart = current.lastIndexOf('\n', Math.max(0, start - 1)) + 1
+          const touched = touchedOnly ? selectionLines(current, start, end).filter((line) => line.touched) : null
+          if (touched !== null && touched.length === 0) return
+          const lineStart = touched?.[0]?.lineStart ?? current.lastIndexOf('\n', Math.max(0, start - 1)) + 1
           const lineEndIndex = current.indexOf('\n', end)
-          const lineEnd = lineEndIndex === -1 ? current.length : lineEndIndex
+          const lineEnd = touched?.[touched.length - 1]?.lineEnd ?? (lineEndIndex === -1 ? current.length : lineEndIndex)
           const result = transform(current.slice(lineStart, lineEnd).split('\n'))
           const updated = result.lines.join('\n')
           const next = `${current.slice(0, lineStart)}${updated}${current.slice(lineEnd)}`
@@ -2000,7 +2086,7 @@ window.__ModuleLoader__.load({
        * below the first level turns a heading back into a paragraph.
        */
       const shiftLevel = useCallback(
-        (delta) => {
+        (delta, touchedOnly = false) => {
           editLines((lines) => ({
             lines: lines.map((line) => {
               const heading = /^(#{1,6})(\s+)(.*)$/.exec(line)
@@ -2014,7 +2100,7 @@ window.__ModuleLoader__.load({
               }
               return delta > 0 ? `  ${line}` : line.replace(/^ {1,2}/, '')
             }),
-          }))
+          }), touchedOnly)
         },
         [editLines],
       )
@@ -2089,9 +2175,67 @@ window.__ModuleLoader__.load({
         [mdActions, setHeadingLevel, insertAtCaret, t],
       )
 
-      /** Run the toolbar action bound to a modifier shortcut. */
+      /** Insert spaces or indent lists on Tab, continue lists on Enter, or run a shortcut. */
       const onEditorKeyDown = useCallback(
         (event) => {
+          const composing = event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229
+          if (event.key === 'Tab' && !composing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+            const area = event.currentTarget
+            const current = area.value
+            // Keyboard edits are limited to lines the selection actually touches;
+            // a trailing newline must not pull the next item into the operation.
+            const lines = selectionLines(current, area.selectionStart, area.selectionEnd).filter((line) => line.touched)
+            const listSelection =
+              lines.length > 0 &&
+              !isFencedCode(current, lines[0].lineStart) &&
+              lines.every((line) => {
+                const text = current.slice(line.lineStart, line.lineEnd)
+                return LIST_MARKER.test(text) || ORDERED_MARKER.test(text)
+              })
+            // Tab is text input here, never a focus-navigation shortcut.
+            event.preventDefault()
+            const canOutdent = lines.some((line) => /^ {1,2}/.test(current.slice(line.lineStart, line.lineEnd)))
+            if (listSelection) {
+              if (!event.shiftKey || canOutdent) shiftLevel(event.shiftKey ? -1 : 1, true)
+            } else if (event.shiftKey) {
+              // Plain text only loses leading spaces; headings and quotes must
+              // not be changed by the list-specific level transformation.
+              if (canOutdent) {
+                editLines((selected) => ({ lines: selected.map((line) => line.replace(/^ {1,2}/, '')) }), true)
+              }
+            } else if (area.selectionStart !== area.selectionEnd) {
+              // A selection is indented, never replaced by whitespace.
+              editLines((selected) => ({ lines: selected.map((line) => `  ${line}`) }), true)
+            } else {
+              insertAtCaret('  ')
+            }
+            return
+          }
+
+          if (
+            event.key === 'Enter' &&
+            !composing &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.altKey &&
+            !event.shiftKey
+          ) {
+            const area = event.currentTarget
+            const result = continueListItem(area.value, area.selectionStart, area.selectionEnd)
+            if (result !== null) {
+              event.preventDefault()
+              pendingContentRef.current = result.value
+              setContent(result.value)
+              schedule()
+              requestAnimationFrame(() => {
+                area.focus()
+                area.setSelectionRange(result.selectionStart, result.selectionEnd)
+                syncPrefixes()
+              })
+            }
+            return
+          }
+
           if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
           const key = event.key.toLowerCase()
           const action = mdActions.find((candidate) => candidate.shortcut === key)
@@ -2099,7 +2243,7 @@ window.__ModuleLoader__.load({
           event.preventDefault()
           action.run()
         },
-        [mdActions],
+        [mdActions, schedule, syncPrefixes, shiftLevel, insertAtCaret, editLines],
       )
 
       /** Show or hide the syntax sheet, remembering the choice for the next note. */
@@ -2233,8 +2377,7 @@ window.__ModuleLoader__.load({
               clearTimeout(timerRef.current)
               timerRef.current = null
             }
-            const result = await call('note.save', {
-              id: note.id,
+            const result = await saveNote(note.id, {
               folderId,
               title: pendingTitleRef.current,
               content: pendingContentRef.current,
@@ -2247,7 +2390,7 @@ window.__ModuleLoader__.load({
             onBusy(null)
           }
         },
-        [note.id, onSaved, onError, onBusy, t],
+        [note.id, onSaved, onError, onBusy, t, saveNote],
       )
 
       return h(
@@ -2513,7 +2656,7 @@ window.__ModuleLoader__.load({
                 : null,
             ),
             h('span', null, stamp(note.updatedAt)),
-            h('span', { className: 'nb-status', 'data-dirty': dirty ? '' : undefined }, saving ? t('saving') : dirty ? t('unsaved') : t('saved')),
+            h('span', { className: 'nb-status', 'data-dirty': dirty ? '' : undefined }, saving ? (dirty ? t('savingDirty') : t('saving')) : dirty ? t('unsaved') : t('saved')),
           ),
         ),
         mode === 'edit'
@@ -2882,7 +3025,7 @@ window.__ModuleLoader__.load({
       const moveNote = useCallback(
         async (id, folderId) => {
           try {
-            const result = await call('note.save', { id, folderId })
+            const result = await saveNote(id, { folderId })
             onSaved(result.note)
             openFolder(folderId)
             announce(folderId === null ? t('movedToUnfiled') : t('movedTo').replace('{name}', nameOf(folderId)))
@@ -3328,6 +3471,7 @@ window.__ModuleLoader__.load({
                   onError: setError,
                   onBusy: setBusy,
                   onRemove: removeNote,
+                  saveNote,
                 }),
             notice !== null
               ? h('div', { className: 'nb-status', 'data-notice': '', style: { padding: '0 28px 8px' } }, notice)

@@ -5,6 +5,9 @@
   "license": "Apache-2.0",
   "description": "local_notebook for DeepSeek Harness — keep key notes with a title and Markdown content, paste images, read or edit, and file everything into nested folders.",
   "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
   "main": "index.js",
   "exports": {
     ".": "./index.js",
