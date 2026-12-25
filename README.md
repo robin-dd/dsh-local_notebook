@@ -71,10 +71,10 @@ media/                # 粘贴的图片
 
 ## 许可证
 
-[Apache-2.0](LICENSE)
+[MITNC-1.1](LICENSE)
 
 ## English
 
 dsh-local_notebook is a note-taking plugin for DeepSeek Harness (DSH). Each note has a title and a Markdown body; you can paste images, switch between editing and reading, preview the rendered note side by side while typing, and organize notes in nested folders.
 
-Install it from **Plugins › Add plugin** with this repository's Git address or a local path. Notes are stored only on your machine under `$DSH_HOME/local_notebook/`. The plugin also registers a `local_notebook` tool so the agent can list, read, write, and update notes. Licensed under Apache-2.0.
+Install it from **Plugins › Add plugin** with this repository's Git address or a local path. Notes are stored only on your machine under `$DSH_HOME/local_notebook/`. The plugin also registers a `local_notebook` tool so the agent can list, read, write, and update notes. Licensed under MITNC-1.1.

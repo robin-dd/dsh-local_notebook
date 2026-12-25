@@ -2,7 +2,7 @@
   "name": "dsh-local_notebook",
   "version": "0.1.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "local_notebook for DeepSeek Harness — keep key notes with a title and Markdown content, paste images, read or edit, and file everything into nested folders.",
   "type": "module",
   "scripts": {
